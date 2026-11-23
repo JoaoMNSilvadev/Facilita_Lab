@@ -115,10 +115,12 @@ CANCELADO ← pode ser acionado a partir de qualquer estado (exceto FINALIZADO)
 
 ## 🧱 Stack e arquitetura
 
+> ⚠️ **Atenção:** este repositório contém **apenas o back-end**. O front-end é um projeto **separado** (Vite + React) em repositório próprio. Veja a seção [🔗 Integração com o front-end](#-integração-com-o-front-end) abaixo.
+
 | Camada | Tecnologia |
 |---|---|
-| **Front-end** | React 19 + Vite + Tailwind CSS + react-router-dom v7 |
-| **Back-end** | Java 21 + Spring Boot 4.0.8 (Spring Security, Spring Data JPA, Spring Validation, Spring Mail) |
+| **Back-end (este repositório)** | Java 21 + Spring Boot 4.0.8 (Spring Security, Spring Data JPA, Spring Validation, Spring Mail) |
+| **Front-end (repositório separado)** | React 19 + Vite + Tailwind CSS + react-router-dom v7 |
 | **Banco de dados** | MySQL 8 |
 | **Autenticação** | JWT (jjwt 0.12.6) — expiração de 8 h |
 | **Armazenamento de STL** | Serviço de nuvem externa (ex.: AWS S3) — desacoplado da aplicação |
@@ -147,6 +149,7 @@ controller/  →  service/  →  repository/  →  models/  +  dtos/
 - **Java 21** (OpenJDK ou Oracle)
 - **MySQL 8** rodando em `localhost:3306`
 - **Maven** (ou usar o wrapper `mvnw` incluído)
+- **(Opcional)** Repositório do front-end clonado, se for rodar a interface
 - **Git**
 
 ---
@@ -198,6 +201,57 @@ mvnw.cmd spring-boot:run
 A API sobe por padrão em **http://localhost:8081**.
 
 > ⚠️ **Atenção (Linux/Docker):** o arquivo de configuração está nomeado como `Application.properties` (com "A" maiúsculo). Em sistemas de arquivos sensíveis a maiúsculas, o Spring pode não carregá-lo. Se encontrar erro de config, renomeie para `application.properties` (minúsculo).
+
+---
+
+## 🔗 Integração com o front-end
+
+O front-end é um projeto **separado** (Vite + React) que roda em **http://localhost:5173** e consome esta API em **http://localhost:8081**.
+
+### ⚠️ Sem CORS configurado
+
+O back-end **não tem CORS habilitado** por padrão. Como o front e o back rodam em portas diferentes durante o desenvolvimento, é preciso lidar com isso de uma das duas formas:
+
+#### Opção 1 — Proxy do Vite (recomendado em desenvolvimento)
+
+O `vite.config.js` do front-end faz proxy das rotas da API:
+
+```js
+server: {
+  proxy: {
+    '/auth': 'http://localhost:8081',
+    '/pedidos': 'http://localhost:8081',
+    '/usuarios': 'http://localhost:8081',
+  },
+}
+```
+
+Dessa forma, o front chama `/auth/login` (relativo) e o Vite encaminha para `http://localhost:8081/auth/login`. Sem CORS, sem dor de cabeça.
+
+#### Opção 2 — Configurar CORS no back-end (para produção ou front fora do Vite)
+
+Adicione um `WebConfig` ou ajuste o `SecurityConfig`:
+
+```java
+@Configuration
+public class WebConfig implements WebMvcConfigurer {
+    @Override
+    public void addCorsMappings(CorsRegistry registry) {
+        registry.addMapping("/**")
+                .allowedOrigins("http://localhost:5173")
+                .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+                .allowedHeaders("*")
+                .allowCredentials(true);
+    }
+}
+```
+
+> 💡 Em produção, troque `http://localhost:5173` pela URL definitiva do front (ex.: `https://facilitalab.example.com`).
+
+### Recomendação de deploy
+
+- **Dev:** proxy do Vite (Opção 1).
+- **Produção:** Opção 2 (CORS) + front servido em domínio/CDN próprio, ou empacotar o build do front em `src/main/resources/static/` do Spring (mesma origem, sem CORS).
 
 ---
 
