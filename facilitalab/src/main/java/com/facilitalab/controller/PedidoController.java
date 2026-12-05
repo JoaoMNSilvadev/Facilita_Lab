@@ -31,6 +31,7 @@ import com.facilitalab.dtos.ArquivoSaidaDTO;
 import com.facilitalab.dtos.ComentarioCreateDTO;
 import com.facilitalab.dtos.ComentarioSaidaDTO;
 import com.facilitalab.dtos.DevolucaoDTO;
+import com.facilitalab.dtos.EventoLinhaTempoDTO;
 import com.facilitalab.dtos.HistoricoSaidaDTO;
 import com.facilitalab.dtos.PedidoCreateDTO;
 import com.facilitalab.dtos.PedidoSaidaDTO;
@@ -41,6 +42,7 @@ import com.facilitalab.models.EstadoEnum;
 import com.facilitalab.models.PrioridadeEnum;
 import com.facilitalab.service.ArquivoPedidoService;
 import com.facilitalab.service.ComentarioPedidoService;
+import com.facilitalab.service.LinhaTempoService;
 import com.facilitalab.service.PedidoService;
 
 import jakarta.validation.Valid;
@@ -52,12 +54,14 @@ public class PedidoController {
     private final PedidoService pedidoService;
     private final ArquivoPedidoService arquivoService;
     private final ComentarioPedidoService comentarioService;
+    private final LinhaTempoService linhaTempoService;
 
     public PedidoController(PedidoService pedidoService, ArquivoPedidoService arquivoService,
-            ComentarioPedidoService comentarioService) {
+            ComentarioPedidoService comentarioService, LinhaTempoService linhaTempoService) {
         this.pedidoService = pedidoService;
         this.arquivoService = arquivoService;
         this.comentarioService = comentarioService;
+        this.linhaTempoService = linhaTempoService;
     }
 
     // POST /pedidos (multipart: parte "dados" em JSON + parte "arquivo" .stl)
@@ -215,6 +219,12 @@ public class PedidoController {
     @GetMapping("/{id}/comentarios")
     public ResponseEntity<List<ComentarioSaidaDTO>> listarComentarios(@PathVariable Long id) {
         return ResponseEntity.ok(comentarioService.listar(id));
+    }
+
+    // GET /pedidos/{id}/linha-do-tempo
+    @GetMapping("/{id}/linha-do-tempo")
+    public ResponseEntity<List<EventoLinhaTempoDTO>> linhaDoTempo(@PathVariable Long id) {
+        return ResponseEntity.ok(linhaTempoService.montar(id));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

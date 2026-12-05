@@ -119,7 +119,11 @@ public class SecurityConfig {
                                                 .hasAnyRole("DENTISTA", "RECEPCAO", "CADISTA", "GESTOR")
                                                 .requestMatchers(HttpMethod.PUT, "/notificacoes/{id}/lida")
                                                 .hasAnyRole("DENTISTA", "RECEPCAO", "CADISTA", "GESTOR")
+
                                                 
+                                                .requestMatchers(HttpMethod.GET, "/pedidos/{id}/linha-do-tempo")
+                                                .hasAnyRole("DENTISTA", "RECEPCAO", "CADISTA", "GESTOR")
+
                                                 // backstop pega tudo que n se encaixou nas regras de cima
                                                 .anyRequest().authenticated())
                                 .addFilterBefore(jwtFilter(), UsernamePasswordAuthenticationFilter.class);

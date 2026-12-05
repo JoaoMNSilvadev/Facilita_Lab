@@ -1,6 +1,8 @@
 package com.facilitalab.service;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -8,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import com.facilitalab.dtos.HistoricoSaidaDTO;
 import com.facilitalab.models.HistoricoPedido;
+import com.facilitalab.repository.EdicaoPedidoRepository;
 import com.facilitalab.repository.HistoricoPedidoRepository;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -15,6 +18,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.facilitalab.dtos.PedidoCreateDTO;
 import com.facilitalab.dtos.PedidoSaidaDTO;
 import com.facilitalab.exception.AcessoNegadoException;
+import com.facilitalab.models.EdicaoPedido;
 import com.facilitalab.models.EstadoEnum;
 import com.facilitalab.models.Pedido;
 import com.facilitalab.models.PerfilEnum;
@@ -33,16 +37,19 @@ public class PedidoService {
     private final EstadoTransicaoValidator estadoTransicaoValidator;
     private final ArquivoPedidoService arquivoService;
     private final ComentarioPedidoService comentarioService;
+    private final EdicaoPedidoRepository edicaoRepository;
 
     public PedidoService(PedidoRepository pedidoRepository, UsuarioRepository usuarioRepository,
             EstadoTransicaoValidator estadoTransicaoValidator, HistoricoPedidoRepository historicoRepository,
-            ArquivoPedidoService arquivoService, ComentarioPedidoService comentarioService) {
+            ArquivoPedidoService arquivoService, ComentarioPedidoService comentarioService,
+            EdicaoPedidoRepository edicaoRepository) {
         this.historicoRepository = historicoRepository;
         this.pedidoRepository = pedidoRepository;
         this.usuarioRepository = usuarioRepository;
         this.estadoTransicaoValidator = estadoTransicaoValidator;
         this.arquivoService = arquivoService;
         this.comentarioService = comentarioService;
+        this.edicaoRepository = edicaoRepository;
     }
 
     private PedidoSaidaDTO converter(Pedido pedido) {
@@ -99,8 +106,8 @@ public class PedidoService {
         pedido.setEstado(EstadoEnum.AGUARDANDO_TRIAGEM);
 
         Pedido salvo = pedidoRepository.save(pedido);
-        arquivoService.armazenar(salvo, arquivo, TipoArquivoEnum.STL_ORIGINAL, autenticado);
-        registrarHistorico(salvo, null, EstadoEnum.AGUARDANDO_TRIAGEM, autenticado, null);
+        registrarHistorico(salvo, null, EstadoEnum.AGUARDANDO_TRIAGEM, autenticado, null); // primeiro
+        arquivoService.armazenar(salvo, arquivo, TipoArquivoEnum.STL_ORIGINAL, autenticado); // depois
         return converter(salvo);
     }
 
@@ -196,13 +203,30 @@ public class PedidoService {
     }
 
     // UPDATE
+    @Transactional
     public PedidoSaidaDTO atualizarPedido(Long id, PedidoCreateDTO dto) {
         Pedido pedido = pedidoRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Pedido não encontrado"));
-        verificarAcessoDentista(pedido, getUsuarioAutenticado());
+
+        Usuario autenticado = getUsuarioAutenticado();
+        verificarAcessoDentista(pedido, autenticado);
 
         Usuario dentista = usuarioRepository.findById(dto.getDentistaId())
                 .orElseThrow(() -> new RuntimeException("Dentista não encontrado"));
+
+        // RF-26: registra o que mudou (antes de aplicar as alterações)
+        List<String> mudancas = new ArrayList<>();
+        if (!pedido.getDentista().getId().equals(dentista.getId())) {
+            mudancas.add("dentista: " + pedido.getDentista().getNome() + " -> " + dentista.getNome());
+        }
+        registrarMudanca(mudancas, "cor", pedido.getCor(), dto.getCor());
+        registrarMudanca(mudancas, "material", pedido.getMaterial(), dto.getMaterial());
+        registrarMudanca(mudancas, "tipo de prótese", pedido.getTipoProtese(), dto.getTipoProtese());
+        registrarMudanca(mudancas, "prazo de entrega", pedido.getPrazoEntrega(), dto.getPrazoEntrega());
+        registrarMudanca(mudancas, "prioridade", pedido.getPrioridade(), dto.getPrioridade());
+        if (!Objects.equals(pedido.getObservacoes(), dto.getObservacoes())) {
+            mudancas.add("observações alteradas");
+        }
 
         pedido.setDentista(dentista);
         pedido.setCor(dto.getCor());
@@ -212,7 +236,22 @@ public class PedidoService {
         pedido.setObservacoes(dto.getObservacoes());
         pedido.setPrioridade(dto.getPrioridade());
 
-        return converter(pedidoRepository.save(pedido));
+        Pedido salvo = pedidoRepository.save(pedido);
+
+        if (!mudancas.isEmpty()) {
+            String texto = String.join("; ", mudancas);
+            if (texto.length() > 1000) {
+                texto = texto.substring(0, 997) + "...";
+            }
+            edicaoRepository.save(new EdicaoPedido(salvo, autenticado, texto));
+        }
+        return converter(salvo);
+    }
+
+    private void registrarMudanca(List<String> lista, String campo, Object antes, Object depois) {
+        if (!Objects.equals(antes, depois)) {
+            lista.add(campo + ": " + antes + " -> " + depois);
+        }
     }
 
     public List<HistoricoSaidaDTO> buscarHistorico(Long pedidoId) {
@@ -272,8 +311,9 @@ public class PedidoService {
         if (!pedidoRepository.existsById(id)) {
             throw new RuntimeException("Pedido não encontrado");
         }
-        comentarioService.removerDoPedido(id); // <-- novo
+        comentarioService.removerDoPedido(id);
         arquivoService.removerDoPedido(id);
+        edicaoRepository.deleteByPedidoId(id); // <-- esta linha
         historicoRepository.deleteByPedidoId(id);
         pedidoRepository.deleteById(id);
     }
