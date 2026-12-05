@@ -28,6 +28,8 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import com.facilitalab.dtos.ArquivoSaidaDTO;
+import com.facilitalab.dtos.ComentarioCreateDTO;
+import com.facilitalab.dtos.ComentarioSaidaDTO;
 import com.facilitalab.dtos.DevolucaoDTO;
 import com.facilitalab.dtos.HistoricoSaidaDTO;
 import com.facilitalab.dtos.PedidoCreateDTO;
@@ -38,6 +40,7 @@ import com.facilitalab.exception.TransicaoInvalidaException;
 import com.facilitalab.models.EstadoEnum;
 import com.facilitalab.models.PrioridadeEnum;
 import com.facilitalab.service.ArquivoPedidoService;
+import com.facilitalab.service.ComentarioPedidoService;
 import com.facilitalab.service.PedidoService;
 
 import jakarta.validation.Valid;
@@ -48,34 +51,37 @@ public class PedidoController {
 
     private final PedidoService pedidoService;
     private final ArquivoPedidoService arquivoService;
+    private final ComentarioPedidoService comentarioService;
 
-    public PedidoController(PedidoService pedidoService, ArquivoPedidoService arquivoService) {
+    public PedidoController(PedidoService pedidoService, ArquivoPedidoService arquivoService,
+            ComentarioPedidoService comentarioService) {
         this.pedidoService = pedidoService;
         this.arquivoService = arquivoService;
+        this.comentarioService = comentarioService;
     }
 
-    // POST /pedidos  (multipart: parte "dados" em JSON + parte "arquivo" .stl)
+    // POST /pedidos (multipart: parte "dados" em JSON + parte "arquivo" .stl)
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<PedidoSaidaDTO> criarPedido(
             @RequestPart("dados") @Valid PedidoCreateDTO dto,
             @RequestPart("arquivo") MultipartFile arquivo) {
         return ResponseEntity.status(201).body(pedidoService.criarPedido(dto, arquivo));
     }
-    
-    // POST /pedidos/{id}/arquivos  (dentista envia nova versão do STL)
+
+    // POST /pedidos/{id}/arquivos (dentista envia nova versão do STL)
     @PostMapping(value = "/{id}/arquivos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ArquivoSaidaDTO> enviarArquivo(
             @PathVariable Long id,
             @RequestPart("arquivo") MultipartFile arquivo) {
         return ResponseEntity.status(201).body(arquivoService.enviarNovaVersao(id, arquivo));
     }
-    
-    // GET /pedidos/{id}/arquivos  (histórico de versões)
+
+    // GET /pedidos/{id}/arquivos (histórico de versões)
     @GetMapping("/{id}/arquivos")
     public ResponseEntity<List<ArquivoSaidaDTO>> listarArquivos(@PathVariable Long id) {
         return ResponseEntity.ok(arquivoService.listar(id));
     }
-    
+
     // GET /pedidos/{id}/arquivos/{arquivoId}/download
     @GetMapping("/{id}/arquivos/{arquivoId}/download")
     public ResponseEntity<Resource> baixarArquivo(@PathVariable Long id, @PathVariable Long arquivoId) {
@@ -86,14 +92,14 @@ public class PedidoController {
                         ContentDisposition.attachment().filename(d.nome(), StandardCharsets.UTF_8).build().toString())
                 .body(d.recurso());
     }
-    
+
     // RNF-08: arquivo acima de 100 MB
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<Map<String, List<String>>> handleArquivoGrande(MaxUploadSizeExceededException ex) {
         return ResponseEntity.status(413)
                 .body(Map.of("errors", List.of("O arquivo excede o limite de 100 MB.")));
     }
-    
+
     // RF-07: parte obrigatória ausente (ex.: sem o arquivo STL)
     @ExceptionHandler(MissingServletRequestPartException.class)
     public ResponseEntity<Map<String, List<String>>> handleParteAusente(MissingServletRequestPartException ex) {
@@ -102,7 +108,7 @@ public class PedidoController {
                 : "A parte '" + ex.getRequestPartName() + "' é obrigatória.";
         return ResponseEntity.badRequest().body(Map.of("errors", List.of(msg)));
     }
-    
+
     // Falha de gravação no disco
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, List<String>>> handleFalhaInterna(IllegalStateException ex) {
@@ -176,10 +182,10 @@ public class PedidoController {
         return ResponseEntity.ok(pedidoService.devolverPedido(id, dto.getMotivo()));
     }
 
-    // PUT /pedidos/{id}/rejeitar-design  { "observacao": "..." }
+    // PUT /pedidos/{id}/rejeitar-design { "observacao": "..." }
     @PutMapping("/{id}/rejeitar-design")
     public ResponseEntity<PedidoSaidaDTO> rejeitarDesign(@PathVariable Long id,
-                                                         @Valid @RequestBody RejeicaoDTO dto) {
+            @Valid @RequestBody RejeicaoDTO dto) {
         return ResponseEntity.ok(pedidoService.rejeitarDesign(id, dto.getObservacao()));
     }
 
@@ -196,6 +202,19 @@ public class PedidoController {
     public ResponseEntity<Void> deletarPedido(@PathVariable Long id) {
         pedidoService.deletarPedido(id);
         return ResponseEntity.noContent().build();
+    }
+
+    // POST /pedidos/{id}/comentarios { "texto": "..." }
+    @PostMapping("/{id}/comentarios")
+    public ResponseEntity<ComentarioSaidaDTO> comentar(@PathVariable Long id,
+            @Valid @RequestBody ComentarioCreateDTO dto) {
+        return ResponseEntity.status(201).body(comentarioService.comentar(id, dto.getTexto()));
+    }
+
+    // GET /pedidos/{id}/comentarios
+    @GetMapping("/{id}/comentarios")
+    public ResponseEntity<List<ComentarioSaidaDTO>> listarComentarios(@PathVariable Long id) {
+        return ResponseEntity.ok(comentarioService.listar(id));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

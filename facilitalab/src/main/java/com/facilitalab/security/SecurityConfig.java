@@ -69,7 +69,8 @@ public class SecurityConfig {
                                                 .hasAnyRole("DENTISTA", "CADISTA")
                                                 .requestMatchers(HttpMethod.PUT, "/pedidos/{id}/rejeitar-design")
                                                 .hasRole("DENTISTA")
-                                                .requestMatchers(HttpMethod.GET, "/pedidos/{id}/arquivos", "/pedidos/{id}/arquivos/{arquivoId}/download")
+                                                .requestMatchers(HttpMethod.GET, "/pedidos/{id}/arquivos",
+                                                                "/pedidos/{id}/arquivos/{arquivoId}/download")
                                                 .hasAnyRole("DENTISTA", "RECEPCAO", "CADISTA", "GESTOR")
                                                 .requestMatchers(HttpMethod.POST, "/pedidos")
                                                 .hasRole("DENTISTA")
@@ -108,6 +109,17 @@ public class SecurityConfig {
                                                 .requestMatchers(HttpMethod.PUT, "/usuarios/{id}")
                                                 .hasAnyRole("GESTOR", "RECEPCAO")
                                                 .requestMatchers(HttpMethod.DELETE, "/usuarios/{id}").hasRole("GESTOR")
+
+                                                // Rota de api Comentarios
+                                                .requestMatchers(HttpMethod.POST, "/pedidos/{id}/comentarios")
+                                                .hasAnyRole("DENTISTA", "RECEPCAO", "CADISTA", "GESTOR")
+                                                .requestMatchers(HttpMethod.GET, "/pedidos/{id}/comentarios")
+                                                .hasAnyRole("DENTISTA", "RECEPCAO", "CADISTA", "GESTOR")
+                                                .requestMatchers(HttpMethod.GET, "/notificacoes")
+                                                .hasAnyRole("DENTISTA", "RECEPCAO", "CADISTA", "GESTOR")
+                                                .requestMatchers(HttpMethod.PUT, "/notificacoes/{id}/lida")
+                                                .hasAnyRole("DENTISTA", "RECEPCAO", "CADISTA", "GESTOR")
+                                                
                                                 // backstop pega tudo que n se encaixou nas regras de cima
                                                 .anyRequest().authenticated())
                                 .addFilterBefore(jwtFilter(), UsernamePasswordAuthenticationFilter.class);

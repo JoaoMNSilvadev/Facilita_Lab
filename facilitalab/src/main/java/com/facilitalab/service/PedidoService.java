@@ -32,17 +32,20 @@ public class PedidoService {
     private final UsuarioRepository usuarioRepository;
     private final EstadoTransicaoValidator estadoTransicaoValidator;
     private final ArquivoPedidoService arquivoService;
+    private final ComentarioPedidoService comentarioService;
 
     public PedidoService(PedidoRepository pedidoRepository, UsuarioRepository usuarioRepository,
-            EstadoTransicaoValidator estadoTransicaoValidator, HistoricoPedidoRepository historicoRepository, ArquivoPedidoService arquivoService   ) {
+            EstadoTransicaoValidator estadoTransicaoValidator, HistoricoPedidoRepository historicoRepository,
+            ArquivoPedidoService arquivoService, ComentarioPedidoService comentarioService) {
         this.historicoRepository = historicoRepository;
         this.pedidoRepository = pedidoRepository;
         this.usuarioRepository = usuarioRepository;
         this.estadoTransicaoValidator = estadoTransicaoValidator;
-        this.arquivoService = arquivoService;   
+        this.arquivoService = arquivoService;
+        this.comentarioService = comentarioService;
     }
 
-     private PedidoSaidaDTO converter(Pedido pedido) {
+    private PedidoSaidaDTO converter(Pedido pedido) {
         PedidoSaidaDTO saida = new PedidoSaidaDTO();
         saida.setId(pedido.getId());
         saida.setCor(pedido.getCor());
@@ -77,29 +80,29 @@ public class PedidoService {
 
     // CREATE
     @Transactional
-public PedidoSaidaDTO criarPedido(PedidoCreateDTO dto, MultipartFile arquivo) {
-    arquivoService.validarArquivo(arquivo);   // RF-07: sem STL válido, nada é criado
+    public PedidoSaidaDTO criarPedido(PedidoCreateDTO dto, MultipartFile arquivo) {
+        arquivoService.validarArquivo(arquivo); // RF-07: sem STL válido, nada é criado
 
-    Usuario autenticado = getUsuarioAutenticado();
+        Usuario autenticado = getUsuarioAutenticado();
 
-    Usuario dentista = usuarioRepository.findById(autenticado.getId())
-            .orElseThrow(() -> new RuntimeException("Dentista não encontrado: " + autenticado.getId()));
+        Usuario dentista = usuarioRepository.findById(autenticado.getId())
+                .orElseThrow(() -> new RuntimeException("Dentista não encontrado: " + autenticado.getId()));
 
-    Pedido pedido = new Pedido();
-    pedido.setCor(dto.getCor());
-    pedido.setMaterial(dto.getMaterial());
-    pedido.setTipoProtese(dto.getTipoProtese());
-    pedido.setPrazoEntrega(dto.getPrazoEntrega());
-    pedido.setDentista(dentista);
-    pedido.setObservacoes(dto.getObservacoes());
-    pedido.setPrioridade(PrioridadeEnum.NORMAL);
-    pedido.setEstado(EstadoEnum.AGUARDANDO_TRIAGEM);
+        Pedido pedido = new Pedido();
+        pedido.setCor(dto.getCor());
+        pedido.setMaterial(dto.getMaterial());
+        pedido.setTipoProtese(dto.getTipoProtese());
+        pedido.setPrazoEntrega(dto.getPrazoEntrega());
+        pedido.setDentista(dentista);
+        pedido.setObservacoes(dto.getObservacoes());
+        pedido.setPrioridade(PrioridadeEnum.NORMAL);
+        pedido.setEstado(EstadoEnum.AGUARDANDO_TRIAGEM);
 
-    Pedido salvo = pedidoRepository.save(pedido);
-    arquivoService.armazenar(salvo, arquivo, TipoArquivoEnum.STL_ORIGINAL, autenticado);
-    registrarHistorico(salvo, null, EstadoEnum.AGUARDANDO_TRIAGEM, autenticado, null);
-    return converter(salvo);
-}
+        Pedido salvo = pedidoRepository.save(pedido);
+        arquivoService.armazenar(salvo, arquivo, TipoArquivoEnum.STL_ORIGINAL, autenticado);
+        registrarHistorico(salvo, null, EstadoEnum.AGUARDANDO_TRIAGEM, autenticado, null);
+        return converter(salvo);
+    }
 
     // READ - por ID
     public PedidoSaidaDTO buscarPedidoPorId(Long id) {
@@ -165,16 +168,17 @@ public PedidoSaidaDTO criarPedido(PedidoCreateDTO dto, MultipartFile arquivo) {
         }
 
         if (novoEstado == EstadoEnum.EM_CORRECAO) {
-    throw new IllegalArgumentException("Para rejeitar o design é obrigatório informar a observação (PUT /pedidos/{id}/rejeitar-design).");
-}
+            throw new IllegalArgumentException(
+                    "Para rejeitar o design é obrigatório informar a observação (PUT /pedidos/{id}/rejeitar-design).");
+        }
 
         Usuario autenticado = getUsuarioAutenticado();
         verificarAcessoDentista(pedido, autenticado);
         estadoTransicaoValidator.validar(pedido.getEstado(), novoEstado, autenticado.getPerfil());
 
         if (novoEstado == EstadoEnum.AGUARDANDO_APROVACAO_DESIGN) {
-    arquivoService.exigirDesignAtual(pedido);   // RN-03
-}
+            arquivoService.exigirDesignAtual(pedido); // RN-03
+        }
 
         EstadoEnum estadoAnterior = pedido.getEstado(); // <-- novo
         pedido.setEstado(novoEstado);
@@ -242,36 +246,37 @@ public PedidoSaidaDTO criarPedido(PedidoCreateDTO dto, MultipartFile arquivo) {
     }
 
     @Transactional
-public PedidoSaidaDTO rejeitarDesign(Long id, String observacao) {
-    Pedido pedido = pedidoRepository.findById(id)
-            .orElseThrow(() -> new RuntimeException("Pedido não encontrado"));
+    public PedidoSaidaDTO rejeitarDesign(Long id, String observacao) {
+        Pedido pedido = pedidoRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Pedido não encontrado"));
 
-    Usuario autenticado = getUsuarioAutenticado();
-    verificarAcessoDentista(pedido, autenticado);
-    estadoTransicaoValidator.validar(pedido.getEstado(), EstadoEnum.EM_CORRECAO, autenticado.getPerfil());
+        Usuario autenticado = getUsuarioAutenticado();
+        verificarAcessoDentista(pedido, autenticado);
+        estadoTransicaoValidator.validar(pedido.getEstado(), EstadoEnum.EM_CORRECAO, autenticado.getPerfil());
 
-    int versaoRejeitada = arquivoService.ultimaVersaoDesign(id);
-    pedido.setVersaoDesignMinima(versaoRejeitada + 1);   // RN-04: passa a exigir v+1
+        int versaoRejeitada = arquivoService.ultimaVersaoDesign(id);
+        pedido.setVersaoDesignMinima(versaoRejeitada + 1); // RN-04: passa a exigir v+1
 
-    EstadoEnum anterior = pedido.getEstado();
-    pedido.setEstado(EstadoEnum.EM_CORRECAO);
-    Pedido salvo = pedidoRepository.save(pedido);
+        EstadoEnum anterior = pedido.getEstado();
+        pedido.setEstado(EstadoEnum.EM_CORRECAO);
+        Pedido salvo = pedidoRepository.save(pedido);
 
-    registrarHistorico(salvo, anterior, EstadoEnum.EM_CORRECAO, autenticado,
-            "Design v" + versaoRejeitada + " rejeitado: " + observacao.trim());
-    return converter(salvo);
-}
+        registrarHistorico(salvo, anterior, EstadoEnum.EM_CORRECAO, autenticado,
+                "Design v" + versaoRejeitada + " rejeitado: " + observacao.trim());
+        return converter(salvo);
+    }
 
     // DELETE
     @Transactional
-public void deletarPedido(Long id) {
-    if (!pedidoRepository.existsById(id)) {
-        throw new RuntimeException("Pedido não encontrado");
+    public void deletarPedido(Long id) {
+        if (!pedidoRepository.existsById(id)) {
+            throw new RuntimeException("Pedido não encontrado");
+        }
+        comentarioService.removerDoPedido(id); // <-- novo
+        arquivoService.removerDoPedido(id);
+        historicoRepository.deleteByPedidoId(id);
+        pedidoRepository.deleteById(id);
     }
-    arquivoService.removerDoPedido(id);
-    historicoRepository.deleteByPedidoId(id);
-    pedidoRepository.deleteById(id);
-}  
 
     private void registrarHistorico(Pedido pedido, EstadoEnum anterior, EstadoEnum novo,
             Usuario usuario, String observacao) {
@@ -290,4 +295,5 @@ public void deletarPedido(Long id) {
             throw new AcessoNegadoException();
         }
     }
+
 }
