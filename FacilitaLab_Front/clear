@@ -1,0 +1,12 @@
+  feature/etapa-e05-layout-base[m
+  feature/etapa-e06-componentes-ui[m
+  feature/etapa-e07-integracao-login[m
+  feature/etapa-e08-recuperar-senha[m
+  feature/etapa-e09-redefinir-senha[m
+  feature/etapa-e12-lista-usuarios[m
+  feature/etapa-e13-cadastro-usuario[m
+  feature/etapa-e14-edicao-usuario[m
+  feature/etapa-e15-novo-pedido[m
+* [32mfeature/etapa-e16-meus-pedidos[m
+  feature/setup-inicial[m
+  main[m
