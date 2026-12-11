@@ -1,0 +1,14 @@
+{
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Spring Boot-FacilitalabApplication<facilitalab>",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "mainClass": "com.facilitalab.FacilitalabApplication",
+            "projectName": "facilitalab",
+            "args": "",
+            "envFile": "${workspaceFolder}/.env"
+        }
+    ]
+}

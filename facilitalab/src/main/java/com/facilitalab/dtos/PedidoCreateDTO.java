@@ -16,32 +16,33 @@ import lombok.Setter;
 @NoArgsConstructor
 @Getter
 @Setter
-
 public class PedidoCreateDTO {
 
-@NotBlank(message = "A cor é obrigatória")
-@Size(max = 50, message = "A cor deve ter no máximo 50 caracteres")   
-private String cor;
+    @Size(max = 100, message = "O nome do paciente deve ter no máximo 100 caracteres")
+    private String nomePaciente;
 
-@NotNull(message = "O tipo de prótese é obrigatório")
-private TipoProteseEnum tipoProtese;
+    @NotBlank(message = "A cor é obrigatória")
+    @Size(max = 50, message = "A cor deve ter no máximo 50 caracteres")
+    private String cor;
 
-@NotNull(message = "O material é obrigatório")
-private MaterialEnum material;
+    @NotNull(message = "O tipo de prótese é obrigatório")
+    private TipoProteseEnum tipoProtese;
 
-@NotNull(message = "A prioridade é obrigatória")
-private PrioridadeEnum prioridade;
+    @NotNull(message = "O material é obrigatório")
+    private MaterialEnum material;
 
-@Size(max = 500, message = "As observações devem ter no máximo 500 caracteres")
-private String observacoes;
+    @NotNull(message = "A prioridade é obrigatória")
+    private PrioridadeEnum prioridade;
 
-@NotNull(message = "O prazo de entrega é obrigatório")
-@Future(message = "O prazo deve ser uma data futura")
-private LocalDate prazoEntrega;
+    @Size(max = 500, message = "As observações devem ter no máximo 500 caracteres")
+    private String observacoes;
 
-@NotNull(message = "O ID do dentista é obrigatório")
-private Long dentistaId;
+    @NotNull(message = "O prazo de entrega é obrigatório")
+    @Future(message = "O prazo deve ser uma data futura")
+    private LocalDate prazoEntrega;
 
-private Long cadistaId;
+    @NotNull(message = "O ID do dentista é obrigatório")
+    private Long dentistaId;
 
+    private Long cadistaId;
 }

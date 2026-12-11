@@ -6,9 +6,14 @@ module.exports = defineConfig({
   use: {
     baseURL: 'http://localhost:8081',
     actionTimeout: 15000,
-    trace: 'on-first-retry',
+
+    viewport: null,
+
     launchOptions: {
-      slowMo: 500, 
+      args: ['--start-maximized'],
+      slowMo: 1000,
     },
+
+    trace: 'retain-on-failure',
   },
 });

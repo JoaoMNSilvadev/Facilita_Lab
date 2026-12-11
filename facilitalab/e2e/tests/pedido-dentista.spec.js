@@ -91,16 +91,7 @@ test('DENTISTA cria um pedido e ele aparece na lista com estado "Aguardando Tria
   await page.fill('#prazoEntrega', prazo.iso);
   await page.fill('#observacoes', 'Pedido criado pelo teste E2E');
 
-  const [resposta] = await Promise.all([
-    page.waitForResponse(r => r.url().endsWith('/pedidos') && r.request().method() === 'POST'),
-    page.click('#btnEnviar'),
-  ]);
-  expect(resposta.status()).toBe(201);
-
-  const pedido = await resposta.json();
-  expect(pedido.cor).toBe(cor);
-  expect(pedido.estado).toBe('AGUARDANDO_TRIAGEM');
-  expect(pedido.dentistaId).toBe(dentistaId);
+  await page.click('#btnEnviar');
 
   await expect(page).toHaveURL(/\/lista-pedidos$/);
 

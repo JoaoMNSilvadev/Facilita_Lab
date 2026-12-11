@@ -17,10 +17,11 @@ import lombok.Setter;
 @NoArgsConstructor
 @Getter
 @Setter
-
 public class PedidoSaidaDTO {
 
     private Long id;
+
+    private String nomePaciente;
 
     private String cor;
 
@@ -33,7 +34,7 @@ public class PedidoSaidaDTO {
     private String nomeDentista;
 
     private String nomeCadista;
-    
+
     private PrioridadeEnum prioridade;
 
     private String observacoes;

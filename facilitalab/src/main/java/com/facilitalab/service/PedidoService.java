@@ -7,24 +7,23 @@ import java.util.stream.Collectors;
 
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
-
-import com.facilitalab.dtos.HistoricoSaidaDTO;
-import com.facilitalab.models.HistoricoPedido;
-import com.facilitalab.repository.EdicaoPedidoRepository;
-import com.facilitalab.repository.HistoricoPedidoRepository;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.facilitalab.dtos.HistoricoSaidaDTO;
 import com.facilitalab.dtos.PedidoCreateDTO;
 import com.facilitalab.dtos.PedidoSaidaDTO;
 import com.facilitalab.exception.AcessoNegadoException;
 import com.facilitalab.models.EdicaoPedido;
 import com.facilitalab.models.EstadoEnum;
+import com.facilitalab.models.HistoricoPedido;
 import com.facilitalab.models.Pedido;
 import com.facilitalab.models.PerfilEnum;
 import com.facilitalab.models.PrioridadeEnum;
 import com.facilitalab.models.TipoArquivoEnum;
 import com.facilitalab.models.Usuario;
+import com.facilitalab.repository.EdicaoPedidoRepository;
+import com.facilitalab.repository.HistoricoPedidoRepository;
 import com.facilitalab.repository.PedidoRepository;
 import com.facilitalab.repository.UsuarioRepository;
 
@@ -55,6 +54,7 @@ public class PedidoService {
     private PedidoSaidaDTO converter(Pedido pedido) {
         PedidoSaidaDTO saida = new PedidoSaidaDTO();
         saida.setId(pedido.getId());
+        saida.setNomePaciente(pedido.getNomePaciente());
         saida.setCor(pedido.getCor());
         saida.setMaterial(pedido.getMaterial());
         saida.setTipoProtese(pedido.getTipoProtese());
@@ -96,6 +96,7 @@ public class PedidoService {
                 .orElseThrow(() -> new RuntimeException("Dentista não encontrado: " + autenticado.getId()));
 
         Pedido pedido = new Pedido();
+        pedido.setNomePaciente(dto.getNomePaciente());
         pedido.setCor(dto.getCor());
         pedido.setMaterial(dto.getMaterial());
         pedido.setTipoProtese(dto.getTipoProtese());
@@ -187,7 +188,7 @@ public class PedidoService {
             arquivoService.exigirDesignAtual(pedido); // RN-03
         }
 
-        EstadoEnum estadoAnterior = pedido.getEstado(); // <-- novo
+        EstadoEnum estadoAnterior = pedido.getEstado();
         pedido.setEstado(novoEstado);
 
         // Atribui o cadista quando o pedido entra em análise
@@ -198,7 +199,7 @@ public class PedidoService {
         }
 
         Pedido salvo = pedidoRepository.save(pedido);
-        registrarHistorico(salvo, estadoAnterior, novoEstado, autenticado, null); // <-- novo
+        registrarHistorico(salvo, estadoAnterior, novoEstado, autenticado, null);
         return converter(salvo);
     }
 
@@ -219,6 +220,7 @@ public class PedidoService {
         if (!pedido.getDentista().getId().equals(dentista.getId())) {
             mudancas.add("dentista: " + pedido.getDentista().getNome() + " -> " + dentista.getNome());
         }
+        registrarMudanca(mudancas, "paciente", pedido.getNomePaciente(), dto.getNomePaciente());
         registrarMudanca(mudancas, "cor", pedido.getCor(), dto.getCor());
         registrarMudanca(mudancas, "material", pedido.getMaterial(), dto.getMaterial());
         registrarMudanca(mudancas, "tipo de prótese", pedido.getTipoProtese(), dto.getTipoProtese());
@@ -229,6 +231,7 @@ public class PedidoService {
         }
 
         pedido.setDentista(dentista);
+        pedido.setNomePaciente(dto.getNomePaciente());
         pedido.setCor(dto.getCor());
         pedido.setMaterial(dto.getMaterial());
         pedido.setTipoProtese(dto.getTipoProtese());
@@ -313,7 +316,7 @@ public class PedidoService {
         }
         comentarioService.removerDoPedido(id);
         arquivoService.removerDoPedido(id);
-        edicaoRepository.deleteByPedidoId(id); // <-- esta linha
+        edicaoRepository.deleteByPedidoId(id);
         historicoRepository.deleteByPedidoId(id);
         pedidoRepository.deleteById(id);
     }
@@ -335,5 +338,4 @@ public class PedidoService {
             throw new AcessoNegadoException();
         }
     }
-
 }
